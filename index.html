@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AI Reel Analyzer</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta name="theme-color" content="#6a11cb" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400&display=swap"
+    />
+    <link rel="stylesheet" href="hark.css" />
+    <link rel="stylesheet" href="hark-hero.css" />
+    <style>
+      .x-app { width: 100%; max-width: 520px; margin: 0 auto; display: grid; gap: 16px; }
+      .x-top { padding: 8px 0 4px; }
+      .x-top h1 { margin: 0; font: var(--type-title); font-weight: var(--weight-medium); }
+      .x-top p { margin: 4px 0 0; font: var(--type-body); color: var(--text-secondary); }
+      .x-card { padding: 18px; border-radius: var(--r-m); background: var(--fill-tertiary); display: grid; gap: 10px; }
+      .x-card h2, .x-card h3 { margin: 0; font: var(--type-body-strong); }
+      .x-label { font: var(--type-label); display: block; margin-bottom: 6px; }
+      .x-field { display: grid; gap: 0; }
+      .x-input, .x-select, .x-textarea {
+        width: 100%; min-height: 48px; padding: 12px 14px;
+        border: 1px solid var(--stroke-primary); border-radius: var(--r-s);
+        background: var(--fill-primary-on); color: var(--text-primary);
+        font: var(--type-body); font-size: 16px;
+      }
+      .x-textarea { min-height: 88px; resize: vertical; }
+      .x-input:focus, .x-select:focus, .x-textarea:focus { outline: 2px solid var(--text-primary); outline-offset: 1px; }
+      .x-help { margin: 0; font: var(--type-small); color: var(--text-secondary); }
+      .x-help a { color: var(--text-primary); text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: var(--tap); margin: -13px 0; vertical-align: middle; }
+      .x-drop {
+        display: grid; place-items: center; gap: 4px; min-height: 120px; padding: 18px;
+        border: 1.5px dashed var(--stroke-primary); border-radius: var(--r-m);
+        background: var(--fill-primary-on); text-align: center; cursor: pointer;
+        font: var(--type-body-strong);
+      }
+      .x-drop small { font: var(--type-small); color: var(--text-secondary); }
+      .x-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      .x-drop:focus-within { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+      .x-preview { display: none; }
+      .x-preview video, .x-preview img { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: var(--r-s); background: var(--fill-primary); }
+      .x-big {
+        width: 100%; min-height: 56px; padding: 0 20px; border: 0; border-radius: var(--r-pill);
+        background: var(--fill-primary); color: var(--text-primary-on);
+        font: var(--type-body-strong); font-size: 17px; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+        transition: transform var(--dur-quick) ease, opacity var(--dur-quick) ease;
+      }
+      .x-big:active { transform: scale(0.98); }
+      .x-big:disabled { opacity: 0.6; cursor: default; }
+      .x-big--soft { background: var(--fill-tertiary); color: var(--text-primary); }
+      .x-spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: x-rot 0.8s linear infinite; }
+      @keyframes x-rot { to { transform: rotate(360deg); } }
+      .x-loading { display: none; align-items: center; justify-content: center; gap: 10px; font: var(--type-label); color: var(--text-secondary); }
+      .x-loading.is-on { display: flex; }
+      .x-loading .x-spin { color: var(--text-primary); }
+      .x-error { display: none; padding: 14px 16px; border-radius: var(--r-s); border: 1px solid var(--fill-system-red); border-left-width: 4px; color: var(--text-primary); font: var(--type-body-strong); }
+      .x-error.is-on { display: block; }
+      .x-error small { display: block; margin-top: 6px; font: var(--type-caption); color: var(--text-secondary); overflow-wrap: anywhere; }
+      [hidden] { display: none !important; }
+
+      .x-score { display: grid; justify-items: center; gap: 8px; padding: 22px 18px; }
+      .x-ring { --p: 0; --c: var(--fill-system-green); width: 150px; height: 150px; border-radius: 50%;
+        background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--stroke-primary) 0); display: grid; place-items: center; }
+      .x-ring__in { width: 122px; height: 122px; border-radius: 50%; background: var(--fill-tertiary); display: grid; place-items: center; text-align: center; }
+      .x-ring__num { font: var(--type-numeral); color: var(--c); }
+      .x-ring__of { display: block; font: var(--type-small); color: var(--text-secondary); margin-top: 4px; }
+      .x-bubble { position: relative; padding: 16px 18px; border-radius: var(--r-m); background: var(--fill-primary); color: var(--text-primary-on); font: var(--type-body); font-size: var(--size-prose); }
+      .x-bubble::after { content: ""; position: absolute; left: 28px; top: -8px; width: 16px; height: 16px; background: var(--fill-primary); transform: rotate(45deg); border-radius: 3px; }
+      .x-bubble__who { display: block; font: var(--type-tag); color: var(--text-secondary-on); margin-bottom: 6px; }
+      .x-bars { display: grid; gap: 12px; }
+      .x-bar__top { display: flex; justify-content: space-between; font: var(--type-label); margin-bottom: 6px; }
+      .x-bar__track { height: 10px; border-radius: var(--r-pill); background: var(--stroke-primary); overflow: hidden; }
+      .x-bar__fill { height: 100%; width: 0; border-radius: var(--r-pill); transition: width 0.8s var(--ease-out); }
+      .x-list { margin: 0; padding: 0; list-style: none; }
+      .x-list li { padding: 10px 0; border-bottom: 1px solid var(--stroke-secondary); display: flex; gap: 10px; }
+      .x-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+      .x-list li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; background: var(--x-dot, var(--fill-system-green)); }
+      .x-list--bad { --x-dot: var(--fill-system-red); }
+      ol.x-list { counter-reset: s; }
+      ol.x-list li { counter-increment: s; }
+      ol.x-list li::before { content: counter(s); width: 24px; height: 24px; margin-top: -2px; display: grid; place-items: center; background: var(--fill-primary); color: var(--text-primary-on); font: var(--type-tag); }
+      .x-quote { margin: 0; padding: 14px 16px; border-radius: var(--r-s); background: var(--fill-primary-on); font: var(--type-body); font-size: var(--size-prose); white-space: pre-wrap; }
+      .x-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+      .x-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+      .x-tags .chip { font-size: var(--size-small); padding: 6px 12px 6px 10px; }
+      .x-copy { cursor: pointer; min-height: var(--tap); }
+      @media (prefers-reduced-motion: reduce) { .x-spin { animation-duration: 2s; } .x-bar__fill { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <div class="page" id="top">
+      <main class="main">
+        <div class="x-app">
+          <header class="x-top">
+            <h1>AI Reel Analyzer</h1>
+            <p>Apni Reel ko viral banane ka AI coach</p>
+          </header>
+
+          <!-- Form screen -->
+          <div id="formView" class="x-app">
+            <section class="x-card" aria-labelledby="keyHead">
+              <h2 id="keyHead">🔑 API key</h2>
+              <label class="x-field">
+                <span class="x-label">Apni free Gemini API key daalein</span>
+                <input id="apiKey" class="x-input" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." />
+              </label>
+              <p class="x-help">Free key yahan se lein: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (apne Gmail se login karke 'Create API key' dabayein)</p>
+              <p class="x-help">🔒 Key sirf aapke phone par rehti hai, kahin save nahi hoti.</p>
+            </section>
+
+            <section class="x-card" aria-labelledby="fileHead">
+              <h2 id="fileHead">🎬 Reel, thumbnail ya photo</h2>
+              <label class="x-drop">
+                <input id="fileInput" type="file" accept="video/*,image/*" />
+                <span id="dropText">Yahan tap karke file chunein</span>
+                <small>Video ya photo · 18 MB tak</small>
+              </label>
+              <div id="preview" class="x-preview"></div>
+            </section>
+
+            <section class="x-card" aria-labelledby="infoHead">
+              <h2 id="infoHead">✍️ Thodi jaankari (optional)</h2>
+              <label class="x-field">
+                <span class="x-label">Caption (agar hai)</span>
+                <textarea id="caption" class="x-textarea" placeholder="Apna caption yahan likhein"></textarea>
+              </label>
+              <label class="x-field">
+                <span class="x-label">Topic / Niche</span>
+                <input id="topic" class="x-input" type="text" placeholder="जैसे: cooking, fitness, comedy" />
+              </label>
+              <label class="x-field">
+                <span class="x-label">Platform</span>
+                <select id="platform" class="x-select">
+                  <option>Instagram Reels</option>
+                  <option>YouTube Shorts</option>
+                </select>
+              </label>
+            </section>
+
+            <div id="errorBox" class="x-error" role="alert"></div>
+            <button id="analyzeBtn" class="x-big" type="button">Analyze karo</button>
+            <div id="loading" class="x-loading" aria-live="polite"><span class="x-spin" aria-hidden="true"></span>AI dekh raha hai... thoda ruko</div>
+          </div>
+
+          <!-- Result screen -->
+          <div id="resultView" class="x-app" hidden aria-live="polite">
+            <section class="x-card x-score">
+              <div id="ring" class="x-ring" role="img" aria-label="Overall score">
+                <div class="x-ring__in"><div><span id="overallNum" class="x-ring__num">0</span><span class="x-ring__of">10 mein se</span></div></div>
+              </div>
+              <h2>Overall Score</h2>
+            </section>
+
+            <div class="x-bubble"><span class="x-bubble__who">🤖 AI coach ka reaction</span><span id="reaction"></span></div>
+
+            <section class="x-card">
+              <h3>📊 Score details</h3>
+              <div id="bars" class="x-bars"></div>
+            </section>
+
+            <section class="x-card">
+              <h3>👍 Achha kya hai</h3>
+              <ul id="good" class="x-list"></ul>
+            </section>
+
+            <section class="x-card">
+              <h3>⚠️ Galtiyan</h3>
+              <ul id="bad" class="x-list x-list--bad"></ul>
+            </section>
+
+            <section class="x-card">
+              <h3>🛠️ Kaise sudharein</h3>
+              <ol id="steps" class="x-list"></ol>
+            </section>
+
+            <section class="x-card">
+              <div class="x-row"><h3>🎣 Nayi Hook Line</h3><button class="btn x-copy" type="button" data-copy="hook">Copy</button></div>
+              <p id="hook" class="x-quote"></p>
+            </section>
+
+            <section class="x-card">
+              <div class="x-row"><h3>📝 Naya Caption</h3><button class="btn x-copy" type="button" data-copy="newCaption">Copy</button></div>
+              <p id="newCaption" class="x-quote"></p>
+            </section>
+
+            <section class="x-card">
+              <div class="x-row"><h3># Hashtags</h3><button class="btn x-copy" type="button" data-copy="tags">Copy</button></div>
+              <div id="tags" class="x-tags"></div>
+            </section>
+
+            <section class="x-card">
+              <h3>⏰ Post karne ka best time</h3>
+              <p id="postTime" class="x-quote"></p>
+            </section>
+
+            <button id="resetBtn" class="x-big" type="button">Nayi Reel analyze karo</button>
+          </div>
+        </div>
+      </main>
+      <footer class="foot">
+        <p>Free mein banaya gaya, Google Gemini se chalta hai<br /><small>Android par: browser menu &gt; Add to Home screen</small></p>
+        <a class="badge" href="https://hark.com/" target="_blank" rel="noopener"><span class="hark-mark"></span><span>built by hark</span></a>
+      </footer>
+    </div>
+    <script src="hark.js"></script>
+    <script>
+      (function () {
+        var MODEL = "gemini-3.8-flash";
+        var FALLBACK_MODEL = "gemini-2.5-flash";
+        var MAX_BYTES = 18 * 1024 * 1024;
+
+        var apiKey = ""; // only in memory, never saved
+        var file = null;
+        var previewUrl = null;
+        var result = null;
+
+        function $(id) { return document.getElementById(id); }
+        var keyInput = $("apiKey"), fileInput = $("fileInput"), preview = $("preview"), errorBox = $("errorBox"),
+          btn = $("analyzeBtn"), loading = $("loading"), formView = $("formView"), resultView = $("resultView");
+
+        keyInput.addEventListener("input", function () { apiKey = keyInput.value.trim(); });
+
+        function showError(msg, raw) {
+          errorBox.textContent = msg;
+          if (raw) { var s = document.createElement("small"); s.textContent = raw; errorBox.appendChild(s); }
+          errorBox.classList.add("is-on");
+          errorBox.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        function clearError() { errorBox.classList.remove("is-on"); errorBox.textContent = ""; }
+
+        function clearPreview() {
+          if (previewUrl) URL.revokeObjectURL(previewUrl);
+          previewUrl = null;
+          preview.innerHTML = "";
+          preview.style.display = "none";
+          $("dropText").textContent = "Yahan tap karke file chunein";
+        }
+
+        fileInput.addEventListener("change", function () {
+          clearError();
+          clearPreview();
+          file = null;
+          var f = fileInput.files && fileInput.files[0];
+          if (!f) return;
+          if (f.size > MAX_BYTES) {
+            fileInput.value = "";
+            showError("File 18 MB se chhoti honi chahiye. Reel ko compress karke dobara daalein.");
+            return;
+          }
+          file = f;
+          $("dropText").textContent = "✅ " + f.name + " · badalne ke liye tap karein";
+          previewUrl = URL.createObjectURL(f);
+          var el;
+          if (f.type.indexOf("video") === 0) {
+            el = document.createElement("video");
+            el.controls = true; el.playsInline = true; el.preload = "metadata";
+          } else {
+            el = document.createElement("img");
+            el.alt = "Chuni gayi photo ka preview";
+          }
+          el.src = previewUrl;
+          preview.appendChild(el);
+          preview.style.display = "block";
+        });
+
+        function readBase64(f) {
+          return new Promise(function (resolve, reject) {
+            var r = new FileReader();
+            r.onload = function () { var s = String(r.result); resolve(s.slice(s.indexOf(",") + 1)); };
+            r.onerror = function () { reject(r.error || new Error("File read nahi ho payi")); };
+            r.readAsDataURL(f);
+          });
+        }
+
+        function buildPrompt(platform, topic, caption) {
+          return "Tum ek expert Indian short-video coach ho. Is " + platform + " content ko deeply analyze karo. Topic: " + (topic || "nahi diya") + ". Caption: " + (caption || "nahi diya") +
+            '. Sirf JSON do is format mein: {"overall_score": 1-10 number, "reaction": "2-3 line ka dosti bhara Hinglish react, emoji ke saath", "scores": {"hook": 1-10, "visual": 1-10, "editing_pace": 1-10, "text_caption": 1-10, "audio_music": 1-10, "trend_fit": 1-10}, "achha_kya_hai": [3 points], "galtiyan": [3 points], "sudhar": [5 practical steps], "better_hook": "pehle 3 second ke liye ek nayi hook line", "better_caption": "naya caption Hindi/Hinglish mein", "hashtags": [10 hashtags], "best_post_time": "suggestion"}. Sab Hindi/Hinglish mein, simple bhasha mein.';
+        }
+
+        function callGemini(model, body) {
+          var url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(apiKey);
+          return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+            .then(function (res) {
+              return res.text().then(function (txt) {
+                var data = null;
+                try { data = JSON.parse(txt); } catch (e) {}
+                return { status: res.status, ok: res.ok, data: data, text: txt };
+              });
+            });
+        }
+
+        function apiError(status, raw) { var e = new Error(raw || ("HTTP " + status)); e.status = status; return e; }
+
+        function parseResult(data) {
+          var t = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+            data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text;
+          if (!t) throw new Error("AI ka jawab khaali aaya" + (data && data.promptFeedback ? ": " + JSON.stringify(data.promptFeedback) : ""));
+          t = t.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+          try { return JSON.parse(t); } catch (e) {
+            var m = t.match(/\{[\s\S]*\}/);
+            if (m) return JSON.parse(m[0]);
+            throw e;
+          }
+        }
+
+        function setLoading(on) {
+          btn.disabled = on;
+          btn.innerHTML = on ? '<span class="x-spin" aria-hidden="true"></span>Analyze ho raha hai...' : "Analyze karo";
+          loading.classList.toggle("is-on", on);
+        }
+
+        btn.addEventListener("click", function () {
+          clearError();
+          apiKey = keyInput.value.trim();
+          if (!apiKey) { showError("Pehle API key daalein"); keyInput.focus(); return; }
+          if (!file) { showError("Pehle reel ya photo chunein"); return; }
+          setLoading(true);
+          var platform = $("platform").value, topic = $("topic").value.trim(), caption = $("caption").value.trim();
+          readBase64(file).then(function (b64) {
+            var body = {
+              contents: [{ parts: [{ inline_data: { mime_type: file.type || "application/octet-stream", data: b64 } }, { text: buildPrompt(platform, topic, caption) }] }],
+              generationConfig: { responseMimeType: "application/json", temperature: 0.7 }
+            };
+            return callGemini(MODEL, body).then(function (r) {
+              if (r.status === 404 && MODEL !== FALLBACK_MODEL) return callGemini(FALLBACK_MODEL, body);
+              return r;
+            });
+          }).then(function (r) {
+            if (!r.ok) {
+              var msg = r.data && r.data.error && r.data.error.message ? r.data.error.message : (r.text || "").slice(0, 300);
+              throw apiError(r.status, msg);
+            }
+            result = parseResult(r.data);
+            render(result);
+          }).catch(function (err) {
+            var s = err && err.status, raw = (err && err.message) || String(err);
+            if (s === 400 || s === 401 || s === 403) showError("API key galat hai ya kaam nahi kar rahi", raw);
+            else if (s === 429) showError("Aaj ki free limit khatam, thodi der baad try karein", raw);
+            else showError("Kuch gadbad hui, dobara try karein", raw);
+          }).then(function () { setLoading(false); });
+        });
+
+        function num(v) { var n = parseFloat(v); if (isNaN(n)) n = 0; return Math.max(0, Math.min(10, n)); }
+        function colorFor(n) { return n < 5 ? "var(--fill-system-red)" : n <= 7 ? "var(--fill-system-orange)" : "var(--fill-system-green)"; }
+        function fmt(n) { return Math.round(n * 10) / 10; }
+        function arr(v) { return Array.isArray(v) ? v : v ? [v] : []; }
+        function fillList(id, items) {
+          var ul = $(id); ul.innerHTML = "";
+          arr(items).forEach(function (t) { var li = document.createElement("li"); var s = document.createElement("span"); s.textContent = String(t); li.appendChild(s); ul.appendChild(li); });
+        }
+        function tagList(r) {
+          return arr(r.hashtags).map(function (h) { h = String(h).trim().replace(/\s+/g, ""); return h.charAt(0) === "#" ? h : "#" + h; }).filter(function (h) { return h.length > 1; });
+        }
+
+        var BARS = [
+          ["hook", "Hook"], ["visual", "Visual"], ["editing_pace", "Editing Speed"],
+          ["text_caption", "Text/Caption"], ["audio_music", "Audio/Music"], ["trend_fit", "Trend Fit"]
+        ];
+
+        function render(r) {
+          var overall = num(r.overall_score);
+          var ring = $("ring");
+          ring.style.setProperty("--c", colorFor(overall));
+          ring.style.setProperty("--p", overall * 10);
+          ring.setAttribute("aria-label", "Overall score " + fmt(overall) + " / 10");
+          $("overallNum").textContent = fmt(overall);
+          $("reaction").textContent = r.reaction || "";
+
+          var bars = $("bars"); bars.innerHTML = "";
+          var sc = r.scores || {};
+          var fills = [];
+          BARS.forEach(function (b) {
+            var v = num(sc[b[0]]);
+            var wrap = document.createElement("div");
+            wrap.innerHTML = '<div class="x-bar__top"><span></span><span></span></div><div class="x-bar__track" role="progressbar" aria-valuemin="0" aria-valuemax="10"><div class="x-bar__fill"></div></div>';
+            wrap.querySelector(".x-bar__top span").textContent = b[1];
+            wrap.querySelectorAll(".x-bar__top span")[1].textContent = fmt(v) + "/10";
+            var track = wrap.querySelector(".x-bar__track");
+            track.setAttribute("aria-valuenow", v); track.setAttribute("aria-label", b[1]);
+            var fill = wrap.querySelector(".x-bar__fill");
+            fill.style.background = colorFor(v);
+            fills.push([fill, v]);
+            bars.appendChild(wrap);
+          });
+
+          fillList("good", r.achha_kya_hai);
+          fillList("bad", r.galtiyan);
+          fillList("steps", r.sudhar);
+          $("hook").textContent = r.better_hook || "";
+          $("newCaption").textContent = r.better_caption || "";
+          $("postTime").textContent = r.best_post_time || "";
+          var tags = $("tags"); tags.innerHTML = "";
+          tagList(r).forEach(function (h) { var c = document.createElement("span"); c.className = "chip"; c.textContent = h; tags.appendChild(c); });
+
+          formView.hidden = true;
+          resultView.hidden = false;
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          requestAnimationFrame(function () { requestAnimationFrame(function () {
+            fills.forEach(function (f) { f[0].style.width = f[1] * 10 + "%"; });
+          }); });
+        }
+
+        function copyText(text) {
+          if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(text).catch(function () { return fallbackCopy(text); });
+          }
+          return fallbackCopy(text);
+        }
+        function fallbackCopy(text) {
+          return new Promise(function (resolve, reject) {
+            var ta = document.createElement("textarea");
+            ta.value = text; ta.setAttribute("readonly", "");
+            ta.style.position = "fixed"; ta.style.top = "0"; ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.focus(); ta.select(); ta.setSelectionRange(0, text.length);
+            var ok = false;
+            try { ok = document.execCommand("copy"); } catch (e) {}
+            document.body.removeChild(ta);
+            ok ? resolve() : reject(new Error("copy failed"));
+          });
+        }
+
+        document.querySelectorAll("[data-copy]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            if (!result) return;
+            var k = b.getAttribute("data-copy");
+            var text = k === "hook" ? result.better_hook || "" : k === "newCaption" ? result.better_caption || "" : tagList(result).join(" ");
+            copyText(String(text)).then(function () { b.textContent = "Copy ho gaya!"; }, function () { b.textContent = "Copy nahi hua"; })
+              .then(function () { setTimeout(function () { b.textContent = "Copy"; }, 1800); });
+          });
+        });
+
+        $("resetBtn").addEventListener("click", function () {
+          result = null;
+          file = null;
+          fileInput.value = "";
+          clearPreview();
+          $("caption").value = "";
+          $("topic").value = "";
+          $("platform").selectedIndex = 0;
+          clearError();
+          resultView.hidden = true;
+          formView.hidden = false;
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+      })();
+    </script>
+  </body>
+</html>
