@@ -121,7 +121,7 @@
               <label class="x-drop">
                 <input id="fileInput" type="file" accept="video/*,image/*" />
                 <span id="dropText">Yahan tap karke file chunein</span>
-                <small>Video ya photo · 18 MB tak</small>
+                <small>Video ya photo · 1 GB tak</small>
               </label>
               <div id="preview" class="x-preview"></div>
             </section>
@@ -215,7 +215,7 @@
       (function () {
         var MODEL = "gemini-3.8-flash";
         var FALLBACK_MODEL = "gemini-2.5-flash";
-        var MAX_BYTES = 18 * 1024 * 1024;
+        var MAX_BYTES = 1024 * 1024 * 1024; var INLINE_MAX = 15 * 1024 * 1024;
 
         var apiKey = ""; // only in memory, never saved
         var file = null;
@@ -252,7 +252,7 @@
           if (!f) return;
           if (f.size > MAX_BYTES) {
             fileInput.value = "";
-            showError("File 18 MB se chhoti honi chahiye. Reel ko compress karke dobara daalein.");
+            showError("File 1 GB se chhoti honi chahiye.");
             return;
           }
           file = f;
@@ -278,6 +278,49 @@
             r.onerror = function () { reject(r.error || new Error("File read nahi ho payi")); };
             r.readAsDataURL(f);
           });
+        }
+
+        function setStatus(txt) { btn.innerHTML = '<span class="x-spin" aria-hidden="true"></span>' + txt; }
+
+        function uploadLarge(f) {
+          var base = "https://generativelanguage.googleapis.com";
+          var mime = f.type || "video/mp4";
+          setStatus("Upload ho raha hai...");
+          return fetch(base + "/upload/v1beta/files?key=" + encodeURIComponent(apiKey), {
+            method: "POST",
+            headers: { "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(f.size), "X-Goog-Upload-Header-Content-Type": mime, "Content-Type": "application/json" },
+            body: JSON.stringify({ file: { display_name: f.name || "reel" } })
+          }).then(function (res) {
+            if (!res.ok) return res.text().then(function (x) { throw apiError(res.status, x.slice(0, 300)); });
+            var up = res.headers.get("x-goog-upload-url");
+            if (!up) throw new Error("Upload link nahi mila");
+            return fetch(up, { method: "POST", headers: { "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" }, body: f });
+          }).then(function (res) {
+            return res.text().then(function (x) {
+              if (!res.ok) throw apiError(res.status, x.slice(0, 300));
+              return JSON.parse(x).file;
+            });
+          }).then(function (info) {
+            setStatus("Video process ho raha hai...");
+            var tries = 0;
+            function poll() {
+              if (info.state === "ACTIVE") return info;
+              if (info.state === "FAILED") throw new Error("Google video process nahi kar paya");
+              if (++tries > 60) throw new Error("Video process hone mein bahut time lag raha hai");
+              return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () {
+                return fetch(base + "/v1beta/" + info.name + "?key=" + encodeURIComponent(apiKey)).then(function (res) { return res.json(); }).then(function (j) { info = j; return poll(); });
+              });
+            }
+            return poll();
+          }).then(function (info) {
+            setStatus("Analyze ho raha hai...");
+            return { file_data: { mime_type: info.mimeType || mime, file_uri: info.uri } };
+          });
+        }
+
+        function makePart(f) {
+          if (f.size <= INLINE_MAX) return readBase64(f).then(function (b64) { return { inline_data: { mime_type: f.type || "application/octet-stream", data: b64 } }; });
+          return uploadLarge(f);
         }
 
         function buildPrompt(platform, topic, caption) {
@@ -324,9 +367,9 @@
           if (!file) { showError("Pehle reel ya photo chunein"); return; }
           setLoading(true);
           var platform = $("platform").value, topic = $("topic").value.trim(), caption = $("caption").value.trim();
-          readBase64(file).then(function (b64) {
+          makePart(file).then(function (part) {
             var body = {
-              contents: [{ parts: [{ inline_data: { mime_type: file.type || "application/octet-stream", data: b64 } }, { text: buildPrompt(platform, topic, caption) }] }],
+              contents: [{ parts: [part, { text: buildPrompt(platform, topic, caption) }] }],
               generationConfig: { responseMimeType: "application/json", temperature: 0.7 }
             };
             return callGemini(MODEL, body).then(function (r) {
