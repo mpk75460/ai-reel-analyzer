@@ -124,6 +124,10 @@
                 <small>Video ya photo · 1 GB tak</small>
               </label>
               <div id="preview" class="x-preview"></div>
+              <label class="x-field">
+                <span class="x-label">Ya YouTube video/Shorts ka link daalein</span>
+                <input id="ytLink" class="x-input" type="url" inputmode="url" placeholder="https://youtube.com/shorts/..." />
+              </label>
             </section>
 
             <section class="x-card" aria-labelledby="infoHead">
@@ -141,6 +145,7 @@
                 <select id="platform" class="x-select">
                   <option>Instagram Reels</option>
                   <option>YouTube Shorts</option>
+                  <option>YouTube video</option>
                 </select>
               </label>
             </section>
@@ -285,16 +290,17 @@
         function uploadLarge(f) {
           var base = "https://generativelanguage.googleapis.com";
           var mime = f.type || "video/mp4";
-          setStatus("Upload ho raha hai...");
-          return fetch(base + "/upload/v1beta/files?key=" + encodeURIComponent(apiKey), {
+          var boundary = "reelboundary" + Date.now();
+          setStatus("Upload ho raha hai... (badi file mein time lagega)");
+          var body = new Blob([
+            "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify({ file: { display_name: f.name || "reel" } }) + "\r\n--" + boundary + "\r\nContent-Type: " + mime + "\r\n\r\n",
+            f,
+            "\r\n--" + boundary + "--\r\n"
+          ]);
+          return fetch(base + "/upload/v1beta/files?uploadType=multipart&key=" + encodeURIComponent(apiKey), {
             method: "POST",
-            headers: { "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Command": "start", "X-Goog-Upload-Header-Content-Length": String(f.size), "X-Goog-Upload-Header-Content-Type": mime, "Content-Type": "application/json" },
-            body: JSON.stringify({ file: { display_name: f.name || "reel" } })
-          }).then(function (res) {
-            if (!res.ok) return res.text().then(function (x) { throw apiError(res.status, x.slice(0, 300)); });
-            var up = res.headers.get("x-goog-upload-url");
-            if (!up) throw new Error("Upload link nahi mila");
-            return fetch(up, { method: "POST", headers: { "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" }, body: f });
+            headers: { "X-Goog-Upload-Protocol": "multipart", "Content-Type": "multipart/related; boundary=" + boundary },
+            body: body
           }).then(function (res) {
             return res.text().then(function (x) {
               if (!res.ok) throw apiError(res.status, x.slice(0, 300));
@@ -364,10 +370,12 @@
           clearError();
           apiKey = keyInput.value.trim();
           if (!apiKey) { showError("Pehle API key daalein"); keyInput.focus(); return; }
-          if (!file) { showError("Pehle reel ya photo chunein"); return; }
+          var yt = $("ytLink").value.trim();
+          if (yt && !/(youtube\.com|youtu\.be)\//i.test(yt)) { showError("Ye YouTube link nahi lag raha"); return; }
+          if (!file && !yt) { showError("Pehle reel/photo chunein ya YouTube link daalein"); return; }
           setLoading(true);
           var platform = $("platform").value, topic = $("topic").value.trim(), caption = $("caption").value.trim();
-          makePart(file).then(function (part) {
+          (yt ? Promise.resolve({ file_data: { file_uri: yt } }) : makePart(file)).then(function (part) {
             var body = {
               contents: [{ parts: [part, { text: buildPrompt(platform, topic, caption) }] }],
               generationConfig: { responseMimeType: "application/json", temperature: 0.7 }
